@@ -1,0 +1,31 @@
+# Azure Subscription Details
+subscription_id = "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+tenant_id       = "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+
+# Service Principal Details (azure-devops-project)
+client_id     = "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+client_secret = "your-client-secret-here"
+
+# Resource Group Configuration
+resource_group_name     = "rg-azure-migrate-vmc-prod-ae-01"
+resource_group_location = "Australia East"
+
+# Azure Migrate Project Configuration
+project_name = "migr-endgames"
+geography    = "Australia"
+
+# Storage Account Configuration
+storage_account_name                = "stprdmigration01"
+storage_account_tier                = "Standard"
+storage_account_replication_type    = "LRS"
+
+# Connectivity Method: "Public Endpoint" or "Private Endpoint"
+connectivity_method = "Public Endpoint"
+
+# Tags
+tags = {
+  Environment = "prod"
+  Project     = "azure-migrate-vmc"
+  ManagedBy   = "terraform"
+  Owner       = "dc-ops"
+}
