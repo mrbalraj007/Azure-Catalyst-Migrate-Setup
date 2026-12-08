@@ -4,33 +4,50 @@ This Terraform configuration creates the foundational infrastructure for **Azure
 
 ## Architecture Overview
 
+```mermaid
+graph TB
+    subgraph SUB["Subscription: DevOpsLearning"]
+        RG["Resource Group: rg-azure-migrate-vmc-prod-ae-01 (Australia East)"]
+        
+        subgraph RG["Resource Group"]
+            direction TB
+            
+            subgraph STORAGE["Storage Account: stprdmigration01"]
+                MC[("migration-data<br/>container")]
+                TC[("tfstate<br/>container")]
+            end
+            
+            subgraph RSV["Recovery Services Vault: migr-endgames-vault"]
+                direction TB
+                FABRIC["Site Recovery Fabric<br/>migr-endgames-vmware-fabric"]
+                CONTAINER["Protection Container<br/>migr-endgames-vmware-container"]
+                POLICY["Replication Policy<br/>migr-endgames-vmware-policy"]
+            end
+            
+            KV["Key Vault: kvprdmigration01-xxxx<br/>(Secrets/Certs)"]
+            LAW["Log Analytics Workspace<br/>migr-endgames-logs"]
+        end
+        
+        STORAGE --> KV
+        RSV --> LAW
+    end
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                    Subscription: DevOpsLearning                   │
-├─────────────────────────────────────────────────────────────────┤
-│  Resource Group: rg-azure-migrate-vmc-prod-ae-01 (Australia East)│
-├─────────────────────────────────────────────────────────────────┤
-│  ┌──────────────────┐  ┌────────────────────────────────────┐   │
-│  │ Storage Account  │  │  Recovery Services Vault           │   │
-│  │ stprdmigration01 │  │  migr-endgames-vault               │   │
-│  │                  │  │                                    │   │
-│  │ - migration-data │  │  ┌──────────────────────────────┐  │   │
-│  │ - tfstate        │  │  │ Site Recovery Fabric         │  │   │
-│  └──────────────────┘  │  │ migr-endgames-vmware-fabric  │  │   │
-│         │              │  │  └────────────────────────────┘  │   │
-│         ▼              │  │  ┌────────────────────────────┐  │   │
-│  ┌──────────────────┐  │  │ Protection Container         │  │   │
-│  │    Key Vault     │  │  │ migr-endgames-vmware-container│  │   │
-│  │ kvprdmigration01 │  │  └────────────────────────────┘  │   │
-│  │ (Secrets/Certs)  │  │  ┌────────────────────────────┐  │   │
-│  └──────────────────┘  │  │ Replication Policy           │  │   │
-│                        │  │ migr-endgames-vmware-policy  │  │   │
-│  ┌──────────────────┐  │  └────────────────────────────┘  │   │
-│  │ Log Analytics    │  └────────────────────────────────────┘   │
-│  │ migr-endgames-logs                                   │
-│  └──────────────────┘                                    │
-└─────────────────────────────────────────────────────────────────┘
-```
+
+**Resource Details:**
+
+| Resource | Name | Purpose |
+|----------|------|---------|
+| Resource Group | `rg-azure-migrate-vmc-prod-ae-01` | Container for all resources |
+| Storage Account | `stprdmigration01` | Migration data + Terraform state |
+| Storage Container | `migration-data` | Azure Migrate migration data |
+| Storage Container | `tfstate` | Terraform remote state |
+| Recovery Services Vault | `migr-endgames-vault` | Azure Site Recovery vault |
+| Site Recovery Fabric | `migr-endgames-vmware-fabric` | VMware fabric registration |
+| Protection Container | `migr-endgames-vmware-container` | VMware protection container |
+| Replication Policy | `migr-endgames-vmware-policy` | VMware replication policy |
+| Log Analytics Workspace | `migr-endgames-logs` | Monitoring and diagnostics |
+| Key Vault | `kvprdmigration01-xxxx` | Secrets management |
+| Diagnostic Settings | `migr-endgames-diagnostics` | Logs/metrics to Log Analytics |
 
 ## Prerequisites
 
@@ -59,15 +76,80 @@ az account set --subscription "DevOpsLearning"
 
 | File | Description |
 |------|-------------|
-| `providers.tf` | Terraform and provider configuration (backend commented for first run) |
+| `providers.tf` | Terraform and provider configuration (backend uses pre-created storage) |
 | `variables.tf` | Input variable definitions |
 | `terraform.tfvars` | **Your values go here** (gitignored) |
 | `main.tf` | Main resource definitions |
 | `locals.tf` | Computed values and naming conventions |
 | `outputs.tf` | Output values for reference |
 | `.gitignore` | Files to exclude from version control |
+| `scripts/create-rg-storage.sh` | **Bash script to create RG & Storage Account first** |
+| `scripts/delete-rg-storage.sh` | **Bash script to delete RG & all resources** |
 
 ## Usage
+
+### Option 1: Using the Bash Script (Recommended - Creates RG & Storage First)
+
+This approach creates the resource group and storage account using Azure CLI first, then uses those values in Terraform.
+
+#### 1. Run the Creation Script
+
+```bash
+./scripts/create-rg-storage.sh \
+  -s "your-subscription-id" \
+  -t "your-tenant-id" \
+  -c "your-sp-client-id" \
+  -p "your-sp-client-secret"
+```
+
+Or use environment variables:
+```bash
+export ARM_SUBSCRIPTION_ID="your-subscription-id"
+export ARM_TENANT_ID="your-tenant-id"
+export ARM_CLIENT_ID="your-sp-client-id"
+export ARM_CLIENT_SECRET="your-sp-client-secret"
+./scripts/create-rg-storage.sh
+```
+
+The script will:
+- Authenticate with the Service Principal
+- Create the resource group (if not exists)
+- Create the storage account with globally unique name check
+- Enable versioning and change feed
+- Create containers: `migration-data` and `tfstate`
+- Output the exact values to use in `terraform.tfvars` and `providers.tf`
+
+#### 2. Configure Terraform Variables
+
+Copy the output values from the script into `terraform.tfvars`:
+```bash
+cp terraform.tfvars.example terraform.tfvars
+# Edit with the values from script output
+```
+
+#### 3. Update providers.tf Backend
+
+Uncomment the backend block in `providers.tf` with the values from script output:
+```hcl
+backend "azurerm" {
+  resource_group_name  = "rg-azure-migrate-vmc-prod-ae-01"
+  storage_account_name = "stprdmigration01"
+  container_name       = "tfstate"
+  key                  = "azure-migrate-vmc/terraform.tfstate"
+}
+```
+
+#### 4. Initialize and Apply Terraform
+
+```bash
+terraform init
+terraform plan
+terraform apply
+```
+
+---
+
+### Option 2: Pure Terraform (Original Method)
 
 ### 1. Configure Variables
 
@@ -212,6 +294,8 @@ After Terraform deployment:
 
 ## Cleanup
 
+### Option 1: Using Terraform (Recommended for Terraform-managed resources)
+
 ```bash
 # Destroy all resources
 terraform destroy
@@ -219,6 +303,44 @@ terraform destroy
 # Or destroy specific resources
 terraform destroy -target=azurerm_recovery_services_vault.migrate_vault
 ```
+
+### Option 2: Using the Bash Script (For complete RG deletion including non-Terraform resources)
+
+The `delete-rg-storage.sh` script deletes the entire resource group and ALL resources within it, including any resources created outside of Terraform (e.g., manually created resources, resources from other tools).
+
+```bash
+# With confirmation prompts (interactive)
+./scripts/delete-rg-storage.sh \
+  -s "your-subscription-id" \
+  -t "your-tenant-id" \
+  -c "your-sp-client-id" \
+  -p "your-sp-client-secret"
+
+# Force mode (non-interactive, for automation)
+./scripts/delete-rg-storage.sh \
+  -s "your-subscription-id" \
+  -t "your-tenant-id" \
+  -c "your-sp-client-id" \
+  -p "your-sp-client-secret" \
+  -f
+
+# Don't wait for completion
+./scripts/delete-rg-storage.sh \
+  -s "your-subscription-id" \
+  -t "your-tenant-id" \
+  -c "your-sp-client-id" \
+  -p "your-sp-client-secret" \
+  --no-wait
+```
+
+**The script will:**
+- List all resources in the resource group before deletion
+- Check for and remove management locks
+- Purge Key Vaults (required before RG deletion)
+- Delete the entire resource group and all contents
+- Verify deletion completed
+
+⚠️ **WARNING**: This is a DESTRUCTIVE operation that cannot be undone!
 
 ## Troubleshooting
 
@@ -259,7 +381,10 @@ If the appliance fails to register:
 ├── locals.tf             # Computed values
 ├── outputs.tf            # Output values
 ├── .gitignore            # Git ignore rules
-└── README.md             # This file
+├── README.md             # This file
+└── scripts/
+    ├── create-rg-storage.sh   # Bash script to create RG & Storage first
+    └── delete-rg-storage.sh   # Bash script to delete RG & all resources
 ```
 
 ## Support

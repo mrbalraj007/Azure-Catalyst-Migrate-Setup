@@ -1,66 +1,40 @@
-# Random suffix for unique storage account name if needed
-resource "random_string" "storage_suffix" {
+# Random suffix for unique Key Vault name if needed
+resource "random_string" "kv_suffix" {
   length  = 4
   special = false
   upper   = false
   numeric = true
 }
 
-# Resource Group
-resource "azurerm_resource_group" "migrate_rg" {
-  name     = var.resource_group_name
-  location = var.resource_group_location
-  tags     = var.tags
+# Data source for existing Resource Group (created by script)
+data "azurerm_resource_group" "migrate_rg" {
+  name = var.resource_group_name
 }
 
-# Storage Account for Migration
-resource "azurerm_storage_account" "migration_storage" {
-  name                     = lower(var.storage_account_name)
-  resource_group_name      = azurerm_resource_group.migrate_rg.name
-  location                 = azurerm_resource_group.migrate_rg.location
-  account_tier             = var.storage_account_tier
-  account_replication_type = var.storage_account_replication_type
-  tags                     = var.tags
-
-  # Enable blob public access for migration (if needed for Public Endpoint)
-  allow_nested_items_to_be_public = true
-
-  # Network rules - Public Endpoint
-  network_rules {
-    default_action = "Allow"
-    bypass         = ["AzureServices"]
-  }
-
-  # Enable versioning for migration data protection
-  blob_properties {
-    versioning_enabled  = true
-    change_feed_enabled = true
-  }
-
-  lifecycle {
-    prevent_destroy = true
-  }
+# Data source for existing Storage Account (created by script)
+data "azurerm_storage_account" "migration_storage" {
+  name                = var.storage_account_name
+  resource_group_name = data.azurerm_resource_group.migrate_rg.name
 }
 
-# Storage Container for Migration Data
-resource "azurerm_storage_container" "migration_container" {
-  name                  = "migration-data"
-  storage_account_name  = azurerm_storage_account.migration_storage.name
-  container_access_type = "private"
+# Data source for existing Migration Data Container (created by script)
+data "azurerm_storage_container" "migration_container" {
+  name                 = "migration-data"
+  storage_account_name = data.azurerm_storage_account.migration_storage.name
 }
 
-# Storage Container for Terraform State
-resource "azurerm_storage_container" "tfstate_container" {
-  name                  = "tfstate"
-  storage_account_name  = azurerm_storage_account.migration_storage.name
-  container_access_type = "private"
+# Data source for existing Terraform State Container (created by script)
+data "azurerm_storage_container" "tfstate_container" {
+  name                 = "tfstate"
+  storage_account_name = data.azurerm_storage_account.migration_storage.name
 }
 
 # Recovery Services Vault for Azure Migrate (Site Recovery)
+# Using lifecycle ignore_changes to handle pre-existing vault from previous runs
 resource "azurerm_recovery_services_vault" "migrate_vault" {
   name                = "${var.project_name}-vault"
-  resource_group_name = azurerm_resource_group.migrate_rg.name
-  location            = azurerm_resource_group.migrate_rg.location
+  resource_group_name = data.azurerm_resource_group.migrate_rg.name
+  location            = data.azurerm_resource_group.migrate_rg.location
   sku                 = "Standard"
   tags                = var.tags
 
@@ -78,14 +52,24 @@ resource "azurerm_recovery_services_vault" "migrate_vault" {
     alerts_for_all_job_failures_enabled            = true
     alerts_for_critical_operation_failures_enabled = true
   }
+
+  lifecycle {
+    ignore_changes = [
+      # Ignore changes to these settings if vault already exists
+      soft_delete_enabled,
+      cross_region_restore_enabled,
+      public_network_access_enabled,
+      monitoring,
+    ]
+  }
 }
 
 # Site Recovery Fabric (VMware)
 resource "azurerm_site_recovery_fabric" "vmware_fabric" {
   name                = "${var.project_name}-vmware-fabric"
   recovery_vault_name = azurerm_recovery_services_vault.migrate_vault.name
-  resource_group_name = azurerm_resource_group.migrate_rg.name
-  location            = azurerm_resource_group.migrate_rg.location
+  resource_group_name = data.azurerm_resource_group.migrate_rg.name
+  location            = data.azurerm_resource_group.migrate_rg.location
 }
 
 # Site Recovery Protection Container (VMware)
@@ -93,7 +77,7 @@ resource "azurerm_site_recovery_protection_container" "vmware_container" {
   name                 = "${var.project_name}-vmware-container"
   recovery_fabric_name = azurerm_site_recovery_fabric.vmware_fabric.name
   recovery_vault_name  = azurerm_recovery_services_vault.migrate_vault.name
-  resource_group_name  = azurerm_resource_group.migrate_rg.name
+  resource_group_name  = data.azurerm_resource_group.migrate_rg.name
 }
 
 # Site Recovery Replication Policy (VMware)
@@ -107,85 +91,53 @@ resource "azurerm_site_recovery_vmware_replication_policy" "vmware_policy" {
 # Log Analytics Workspace for Monitoring
 resource "azurerm_log_analytics_workspace" "migrate_logs" {
   name                = "${var.project_name}-logs"
-  resource_group_name = azurerm_resource_group.migrate_rg.name
-  location            = azurerm_resource_group.migrate_rg.location
+  resource_group_name = data.azurerm_resource_group.migrate_rg.name
+  location            = data.azurerm_resource_group.migrate_rg.location
   sku                 = "PerGB2018"
   retention_in_days   = 30
   tags                = var.tags
 }
 
 # Diagnostic Settings for Recovery Services Vault
+# Note: retention_policy is deprecated when using log_analytics_workspace_id
+# Retention is handled by the Log Analytics Workspace's retention_in_days setting (30 days)
+# Using enabled_log blocks (new syntax, log blocks deprecated)
 resource "azurerm_monitor_diagnostic_setting" "migrate_diagnostics" {
   name                       = "${var.project_name}-diagnostics"
   target_resource_id         = azurerm_recovery_services_vault.migrate_vault.id
   log_analytics_workspace_id = azurerm_log_analytics_workspace.migrate_logs.id
 
-  log {
+  enabled_log {
     category = "AzureSiteRecoveryJobs"
-    enabled  = true
-
-    retention_policy {
-      enabled = true
-      days    = 30
-    }
   }
 
-  log {
+  enabled_log {
     category = "AzureSiteRecoveryEvents"
-    enabled  = true
-
-    retention_policy {
-      enabled = true
-      days    = 30
-    }
   }
 
-  log {
+  enabled_log {
     category = "AzureSiteRecoveryReplicatedItems"
-    enabled  = true
-
-    retention_policy {
-      enabled = true
-      days    = 30
-    }
   }
 
-  log {
+  enabled_log {
     category = "AzureSiteRecoveryReplicationDataUploadRate"
-    enabled  = true
-
-    retention_policy {
-      enabled = true
-      days    = 30
-    }
   }
 
-  log {
+  enabled_log {
     category = "AzureSiteRecoveryReplicationStats"
-    enabled  = true
-
-    retention_policy {
-      enabled = true
-      days    = 30
-    }
   }
 
   metric {
     category = "AllMetrics"
     enabled  = true
-
-    retention_policy {
-      enabled = true
-      days    = 30
-    }
   }
 }
 
 # Key Vault for storing migration secrets
 resource "azurerm_key_vault" "migration_kv" {
-  name                       = "${replace(var.storage_account_name, "st", "kv")}-${random_string.storage_suffix.result}"
-  resource_group_name        = azurerm_resource_group.migrate_rg.name
-  location                   = azurerm_resource_group.migrate_rg.location
+  name                       = "${replace(var.storage_account_name, "st", "kv")}-${random_string.kv_suffix.result}"
+  resource_group_name        = data.azurerm_resource_group.migrate_rg.name
+  location                   = data.azurerm_resource_group.migrate_rg.location
   tenant_id                  = var.tenant_id
   sku_name                   = "standard"
   purge_protection_enabled   = true
@@ -210,7 +162,7 @@ resource "azurerm_key_vault_secret" "sp_client_secret" {
 # Key Vault Secret for Storage Account Key
 resource "azurerm_key_vault_secret" "storage_account_key" {
   name         = "storage-account-key"
-  value        = azurerm_storage_account.migration_storage.primary_access_key
+  value        = data.azurerm_storage_account.migration_storage.primary_access_key
   key_vault_id = azurerm_key_vault.migration_kv.id
   tags         = var.tags
 }
@@ -233,7 +185,7 @@ resource "azurerm_key_vault_secret" "recovery_vault_name" {
 
 # Role Assignment for Service Principal on Resource Group
 resource "azurerm_role_assignment" "sp_rg_contributor" {
-  scope                = azurerm_resource_group.migrate_rg.id
+  scope                = data.azurerm_resource_group.migrate_rg.id
   role_definition_name = "Contributor"
   principal_id         = data.azuread_service_principal.migrate_sp.object_id
 }
@@ -247,7 +199,7 @@ resource "azurerm_role_assignment" "sp_kv_secrets_user" {
 
 # Role Assignment for Service Principal on Storage Account
 resource "azurerm_role_assignment" "sp_storage_blob_contributor" {
-  scope                = azurerm_storage_account.migration_storage.id
+  scope                = data.azurerm_storage_account.migration_storage.id
   role_definition_name = "Storage Blob Data Contributor"
   principal_id         = data.azuread_service_principal.migrate_sp.object_id
 }

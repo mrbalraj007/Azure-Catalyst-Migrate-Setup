@@ -1,5 +1,5 @@
 terraform {
-  required_version = ">= 1.5.0"
+  required_version = ">= 1.15.0"
   required_providers {
     azurerm = {
       source  = "hashicorp/azurerm"
@@ -15,13 +15,14 @@ terraform {
     }
   }
 
-  # Backend configuration - uncomment after first apply when storage account exists
-  # backend "azurerm" {
-  #   resource_group_name  = "rg-azure-migrate-vmc-prod-ae-01"
-  #   storage_account_name = "stprdmigration01"
-  #   container_name       = "tfstate"
-  #   key                  = "azure-migrate-vmc/terraform.tfstate"
-  # }
+  # Backend configuration - uses pre-created storage account from scripts/create-rg-storage.sh
+  # Run the script first, then uncomment and update values below:
+  backend "azurerm" {
+    resource_group_name  = "rg-azure-migrate-vmc-prod-ae-01"
+    storage_account_name = "stprdmigration01"
+    container_name       = "tfstate"
+    key                  = "azure-migrate-vmc/terraform.tfstate"
+  }
 }
 
 provider "azurerm" {

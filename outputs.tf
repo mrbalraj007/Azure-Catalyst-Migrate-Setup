@@ -1,42 +1,42 @@
 output "resource_group_id" {
   description = "Resource Group ID"
-  value       = azurerm_resource_group.migrate_rg.id
+  value       = data.azurerm_resource_group.migrate_rg.id
 }
 
 output "resource_group_name" {
   description = "Resource Group Name"
-  value       = azurerm_resource_group.migrate_rg.name
+  value       = data.azurerm_resource_group.migrate_rg.name
 }
 
 output "storage_account_name" {
   description = "Storage Account Name"
-  value       = azurerm_storage_account.migration_storage.name
+  value       = data.azurerm_storage_account.migration_storage.name
 }
 
 output "storage_account_id" {
   description = "Storage Account ID"
-  value       = azurerm_storage_account.migration_storage.id
+  value       = data.azurerm_storage_account.migration_storage.id
 }
 
 output "storage_account_primary_key" {
   description = "Storage Account Primary Access Key (sensitive)"
-  value       = azurerm_storage_account.migration_storage.primary_access_key
+  value       = data.azurerm_storage_account.migration_storage.primary_access_key
   sensitive   = true
 }
 
 output "storage_account_primary_blob_endpoint" {
   description = "Storage Account Primary Blob Endpoint"
-  value       = azurerm_storage_account.migration_storage.primary_blob_endpoint
+  value       = data.azurerm_storage_account.migration_storage.primary_blob_endpoint
 }
 
 output "migration_container_name" {
   description = "Migration Storage Container Name"
-  value       = azurerm_storage_container.migration_container.name
+  value       = data.azurerm_storage_container.migration_container.name
 }
 
 output "tfstate_container_name" {
   description = "Terraform State Storage Container Name"
-  value       = azurerm_storage_container.tfstate_container.name
+  value       = data.azurerm_storage_container.tfstate_container.name
 }
 
 output "recovery_services_vault_name" {

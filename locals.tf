@@ -21,7 +21,7 @@ locals {
   # Naming conventions
   naming = {
     log_analytics_workspace = "${var.project_name}-logs"
-    key_vault               = "${replace(var.storage_account_name, "st", "kv")}-${random_string.storage_suffix.result}"
+    key_vault               = "${replace(var.storage_account_name, "st", "kv")}-${random_string.kv_suffix.result}"
     recovery_vault          = "${var.project_name}-vault"
     vmware_fabric           = "${var.project_name}-vmware-fabric"
     vmware_container        = "${var.project_name}-vmware-container"
