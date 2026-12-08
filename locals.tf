@@ -6,13 +6,13 @@ locals {
   }
 
   storage_account = {
-    name                     = lower(var.storage_account_name)
-    tier                     = var.storage_account_tier
-    replication_type         = var.storage_account_replication_type
-    allow_public_access      = false  # Blob anonymous access disabled
-    allow_shared_key_access  = false  # Storage account key access disabled
-    versioning_enabled       = false  # Blob versioning disabled
-    change_feed_enabled      = false  # Change feed disabled
+    name                    = lower(var.storage_account_name)
+    tier                    = var.storage_account_tier
+    replication_type        = var.storage_account_replication_type
+    allow_public_access     = false # Blob anonymous access disabled
+    allow_shared_key_access = false # Storage account key access disabled
+    versioning_enabled      = false # Blob versioning disabled
+    change_feed_enabled     = false # Change feed disabled
   }
 
   migrate_project = {
