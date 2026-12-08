@@ -4,33 +4,50 @@ This Terraform configuration creates the foundational infrastructure for **Azure
 
 ## Architecture Overview
 
+```mermaid
+graph TB
+    subgraph SUB["Subscription: DevOpsLearning"]
+        RG["Resource Group: rg-azure-migrate-vmc-prod-ae-01 (Australia East)"]
+        
+        subgraph RG["Resource Group"]
+            direction TB
+            
+            subgraph STORAGE["Storage Account: stprdmigration01"]
+                MC[("migration-data<br/>container")]
+                TC[("tfstate<br/>container")]
+            end
+            
+            subgraph RSV["Recovery Services Vault: migr-endgames-vault"]
+                direction TB
+                FABRIC["Site Recovery Fabric<br/>migr-endgames-vmware-fabric"]
+                CONTAINER["Protection Container<br/>migr-endgames-vmware-container"]
+                POLICY["Replication Policy<br/>migr-endgames-vmware-policy"]
+            end
+            
+            KV["Key Vault: kvprdmigration01-xxxx<br/>(Secrets/Certs)"]
+            LAW["Log Analytics Workspace<br/>migr-endgames-logs"]
+        end
+        
+        STORAGE --> KV
+        RSV --> LAW
+    end
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                    Subscription: DevOpsLearning                   │
-├─────────────────────────────────────────────────────────────────┤
-│  Resource Group: rg-azure-migrate-vmc-prod-ae-01 (Australia East)│
-├─────────────────────────────────────────────────────────────────┤
-│  ┌──────────────────┐  ┌────────────────────────────────────┐   │
-│  │ Storage Account  │  │  Recovery Services Vault           │   │
-│  │ stprdmigration01 │  │  migr-endgames-vault               │   │
-│  │                  │  │                                    │   │
-│  │ - migration-data │  │  ┌──────────────────────────────┐  │   │
-│  │ - tfstate        │  │  │ Site Recovery Fabric         │  │   │
-│  └──────────────────┘  │  │ migr-endgames-vmware-fabric  │  │   │
-│         │              │  │  └────────────────────────────┘  │   │
-│         ▼              │  │  ┌────────────────────────────┐  │   │
-│  ┌──────────────────┐  │  │ Protection Container         │  │   │
-│  │    Key Vault     │  │  │ migr-endgames-vmware-container│  │   │
-│  │ kvprdmigration01 │  │  └────────────────────────────┘  │   │
-│  │ (Secrets/Certs)  │  │  ┌────────────────────────────┐  │   │
-│  └──────────────────┘  │  │ Replication Policy           │  │   │
-│                        │  │ migr-endgames-vmware-policy  │  │   │
-│  ┌──────────────────┐  │  └────────────────────────────┘  │   │
-│  │ Log Analytics    │  └────────────────────────────────────┘   │
-│  │ migr-endgames-logs                                   │
-│  └──────────────────┘                                    │
-└─────────────────────────────────────────────────────────────────┘
-```
+
+**Resource Details:**
+
+| Resource | Name | Purpose |
+|----------|------|---------|
+| Resource Group | `rg-azure-migrate-vmc-prod-ae-01` | Container for all resources |
+| Storage Account | `stprdmigration01` | Migration data + Terraform state |
+| Storage Container | `migration-data` | Azure Migrate migration data |
+| Storage Container | `tfstate` | Terraform remote state |
+| Recovery Services Vault | `migr-endgames-vault` | Azure Site Recovery vault |
+| Site Recovery Fabric | `migr-endgames-vmware-fabric` | VMware fabric registration |
+| Protection Container | `migr-endgames-vmware-container` | VMware protection container |
+| Replication Policy | `migr-endgames-vmware-policy` | VMware replication policy |
+| Log Analytics Workspace | `migr-endgames-logs` | Monitoring and diagnostics |
+| Key Vault | `kvprdmigration01-xxxx` | Secrets management |
+| Diagnostic Settings | `migr-endgames-diagnostics` | Logs/metrics to Log Analytics |
 
 ## Prerequisites
 
