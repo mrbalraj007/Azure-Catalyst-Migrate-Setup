@@ -218,7 +218,8 @@ create_storage_account() {
         --sku "${STORAGE_ACCOUNT_TIER}_${STORAGE_REPLICATION}" \
         --kind StorageV2 \
         --access-tier Hot \
-        --allow-blob-public-access true \
+        --allow-blob-public-access false \
+        --allow-shared-key-access false \
         --default-action Allow \
         --bypass AzureServices \
         --min-tls-version TLS1_2 \
@@ -229,48 +230,42 @@ create_storage_account() {
     print_success "Storage account '$STORAGE_ACCOUNT_NAME' created successfully"
 }
 
-# Function to enable blob versioning and change feed
+# Function to configure storage account features (versioning disabled per requirements)
 configure_storage_account() {
     print_info "Configuring storage account features..."
 
-    # Enable blob versioning
+    # Disable blob versioning and change feed per requirements
     az storage account blob-service-properties update \
         --account-name "$STORAGE_ACCOUNT_NAME" \
         --resource-group "$RESOURCE_GROUP_NAME" \
-        --enable-versioning true \
-        --enable-change-feed true \
+        --enable-versioning false \
+        --enable-change-feed false \
         --subscription "$SUBSCRIPTION_ID" \
         --output none
 
-    print_success "Storage account features configured (versioning, change feed)"
+    print_success "Storage account features configured (versioning disabled, change feed disabled)"
 }
 
-# Function to create storage containers
+# Function to create storage containers using Azure AD authentication
 create_storage_containers() {
-    print_info "Creating storage containers..."
+    print_info "Creating storage containers using Azure AD authentication..."
 
-    # Get storage account key
-    STORAGE_KEY=$(az storage account keys list \
-        --account-name "$STORAGE_ACCOUNT_NAME" \
-        --resource-group "$RESOURCE_GROUP_NAME" \
-        --subscription "$SUBSCRIPTION_ID" \
-        --query "[0].value" \
-        --output tsv)
-
-    # Create migration-data container
+    # Create migration-data container using Azure AD auth (since shared key access is disabled)
     az storage container create \
         --name "migration-data" \
         --account-name "$STORAGE_ACCOUNT_NAME" \
-        --account-key "$STORAGE_KEY" \
+        --auth-mode login \
         --public-access off \
+        --subscription "$SUBSCRIPTION_ID" \
         --output none
 
-    # Create tfstate container
+    # Create tfstate container using Azure AD auth
     az storage container create \
         --name "tfstate" \
         --account-name "$STORAGE_ACCOUNT_NAME" \
-        --account-key "$STORAGE_KEY" \
+        --auth-mode login \
         --public-access off \
+        --subscription "$SUBSCRIPTION_ID" \
         --output none
 
     print_success "Storage containers created (migration-data, tfstate)"
@@ -295,13 +290,9 @@ get_resource_info() {
         --query "id" \
         --output tsv)
 
-    # Get storage account primary key
-    STORAGE_PRIMARY_KEY=$(az storage account keys list \
-        --account-name "$STORAGE_ACCOUNT_NAME" \
-        --resource-group "$RESOURCE_GROUP_NAME" \
-        --subscription "$SUBSCRIPTION_ID" \
-        --query "[0].value" \
-        --output tsv)
+    # Note: Storage account keys are not available when shared key access is disabled
+    # Use Azure AD authentication instead for storage operations
+    STORAGE_PRIMARY_KEY="Not available (shared key access disabled)"
 
     # Get storage account primary blob endpoint
     STORAGE_BLOB_ENDPOINT=$(az storage account show \
@@ -336,7 +327,10 @@ output_results() {
     echo "  Name:              $STORAGE_ACCOUNT_NAME"
     echo "  ID:                $STORAGE_ID"
     echo "  Location:          $STORAGE_LOCATION"
-    echo "  Primary Key:       $STORAGE_PRIMARY_KEY"
+    echo "  Shared Key Access: Disabled"
+    echo "  Blob Public Access: Disabled"
+    echo "  Versioning:        Disabled"
+    echo "  Change Feed:       Disabled"
     echo "  Blob Endpoint:     $STORAGE_BLOB_ENDPOINT"
     echo "  Tier:              $STORAGE_ACCOUNT_TIER"
     echo "  Replication:       $STORAGE_REPLICATION"
@@ -375,9 +369,11 @@ EOF
     echo ""
     echo "Key Vault will need these secrets (Terraform will create them):"
     echo "  - sp-client-secret"
-    echo "  - storage-account-key"
     echo "  - recovery-vault-id (after Terraform creates Recovery Services Vault)"
     echo "  - recovery-vault-name (after Terraform creates Recovery Services Vault)"
+    echo ""
+    echo "Note: Storage account key is NOT available (shared key access disabled)."
+    echo "      Use Azure AD authentication for storage operations."
 }
 
 # Main execution
