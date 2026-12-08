@@ -38,9 +38,9 @@ graph TB
 | Resource | Name | Purpose |
 |----------|------|---------|
 | Resource Group | `rg-azure-migrate-vmc-prod-ae-01` | Container for all resources |
-| Storage Account | `stprdmigration01` | Migration data + Terraform state |
-| Storage Container | `migration-data` | Azure Migrate migration data |
-| Storage Container | `tfstate` | Terraform remote state |
+| Storage Account | `stprdmigration01` | Migration data + Terraform state (shared key access disabled, blob public access disabled, versioning disabled, change feed disabled) |
+| Storage Container | `migration-data` | Azure Migrate migration data (private access) |
+| Storage Container | `tfstate` | Terraform remote state (private access) |
 | Recovery Services Vault | `migr-endgames-vault` | Azure Site Recovery vault |
 | Site Recovery Fabric | `migr-endgames-vmware-fabric` | VMware fabric registration |
 | Protection Container | `migr-endgames-vmware-container` | VMware protection container |
@@ -228,9 +228,9 @@ az recovery-services vault show -g rg-azure-migrate-vmc-prod-ae-01 -n migr-endga
 | Resource | Name | Purpose |
 |----------|------|---------|
 | Resource Group | `rg-azure-migrate-vmc-prod-ae-01` | Container for all resources |
-| Storage Account | `stprdmigration01` | Migration data + Terraform state |
-| Storage Container | `migration-data` | Azure Migrate migration data |
-| Storage Container | `tfstate` | Terraform remote state |
+| Storage Account | `stprdmigration01` | Migration data + Terraform state (shared key access disabled, blob public access disabled, versioning disabled, change feed disabled) |
+| Storage Container | `migration-data` | Azure Migrate migration data (private access) |
+| Storage Container | `tfstate` | Terraform remote state (private access) |
 | Recovery Services Vault | `migr-endgames-vault` | Azure Site Recovery vault |
 | Site Recovery Fabric | `migr-endgames-vmware-fabric` | VMware fabric registration |
 | Protection Container | `migr-endgames-vmware-container` | VMware protection container |
@@ -242,7 +242,7 @@ az recovery-services vault show -g rg-azure-migrate-vmc-prod-ae-01 -n migr-endga
 ## Connectivity Method: Public Endpoint
 
 The configuration uses **Public Endpoint** connectivity:
-- Storage account allows public access (with Azure Services bypass)
+- Storage account allows public access (with Azure Services bypass), but **shared key access and blob anonymous access are disabled**
 - Key Vault allows public access (with Azure Services bypass)
 - Recovery Services Vault has public network access enabled
 - No Private Endpoints or Private DNS Zones created

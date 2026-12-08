@@ -218,7 +218,8 @@ create_storage_account() {
         --sku "${STORAGE_ACCOUNT_TIER}_${STORAGE_REPLICATION}" \
         --kind StorageV2 \
         --access-tier Hot \
-        --allow-blob-public-access true \
+        --allow-blob-public-access false \
+        --allow-shared-key-access false \
         --default-action Allow \
         --bypass AzureServices \
         --min-tls-version TLS1_2 \
@@ -229,20 +230,20 @@ create_storage_account() {
     print_success "Storage account '$STORAGE_ACCOUNT_NAME' created successfully"
 }
 
-# Function to enable blob versioning and change feed
+# Function to configure storage account features (versioning disabled per requirements)
 configure_storage_account() {
     print_info "Configuring storage account features..."
 
-    # Enable blob versioning
+    # Disable blob versioning and change feed per requirements
     az storage account blob-service-properties update \
         --account-name "$STORAGE_ACCOUNT_NAME" \
         --resource-group "$RESOURCE_GROUP_NAME" \
-        --enable-versioning true \
-        --enable-change-feed true \
+        --enable-versioning false \
+        --enable-change-feed false \
         --subscription "$SUBSCRIPTION_ID" \
         --output none
 
-    print_success "Storage account features configured (versioning, change feed)"
+    print_success "Storage account features configured (versioning disabled, change feed disabled)"
 }
 
 # Function to create storage containers

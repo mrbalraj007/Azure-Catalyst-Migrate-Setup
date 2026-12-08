@@ -313,7 +313,6 @@ delete_resource_group() {
             --name "$RESOURCE_GROUP_NAME" \
             --subscription "$SUBSCRIPTION_ID" \
             --yes \
-            --no-wait false \
             --output none
         print_success "Resource group '$RESOURCE_GROUP_NAME' deleted successfully"
     else
@@ -321,7 +320,7 @@ delete_resource_group() {
             --name "$RESOURCE_GROUP_NAME" \
             --subscription "$SUBSCRIPTION_ID" \
             --yes \
-            --no-wait true \
+            --no-wait \
             --output none
         print_success "Resource group deletion initiated (running in background)"
         print_info "Use 'az group show -n $RESOURCE_GROUP_NAME' to check status"
