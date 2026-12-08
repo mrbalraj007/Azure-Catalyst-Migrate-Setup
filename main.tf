@@ -11,24 +11,6 @@ data "azurerm_resource_group" "migrate_rg" {
   name = var.resource_group_name
 }
 
-# Data source for existing Storage Account (created by script)
-data "azurerm_storage_account" "migration_storage" {
-  name                = var.storage_account_name
-  resource_group_name = data.azurerm_resource_group.migrate_rg.name
-}
-
-# Data source for existing Migration Data Container (created by script)
-data "azurerm_storage_container" "migration_container" {
-  name                 = "migration-data"
-  storage_account_name = data.azurerm_storage_account.migration_storage.name
-}
-
-# Data source for existing Terraform State Container (created by script)
-data "azurerm_storage_container" "tfstate_container" {
-  name                 = "tfstate"
-  storage_account_name = data.azurerm_storage_account.migration_storage.name
-}
-
 # Recovery Services Vault for Azure Migrate (Site Recovery)
 # Using lifecycle ignore_changes to handle pre-existing vault from previous runs
 resource "azurerm_recovery_services_vault" "migrate_vault" {
@@ -159,14 +141,6 @@ resource "azurerm_key_vault_secret" "sp_client_secret" {
   tags         = var.tags
 }
 
-# Key Vault Secret for Storage Account Key
-resource "azurerm_key_vault_secret" "storage_account_key" {
-  name         = "storage-account-key"
-  value        = data.azurerm_storage_account.migration_storage.primary_access_key
-  key_vault_id = azurerm_key_vault.migration_kv.id
-  tags         = var.tags
-}
-
 # Key Vault Secret for Recovery Services Vault ID
 resource "azurerm_key_vault_secret" "recovery_vault_id" {
   name         = "recovery-vault-id"
@@ -199,7 +173,7 @@ resource "azurerm_role_assignment" "sp_kv_secrets_user" {
 
 # Role Assignment for Service Principal on Storage Account
 resource "azurerm_role_assignment" "sp_storage_blob_contributor" {
-  scope                = data.azurerm_storage_account.migration_storage.id
+  scope                = "/subscriptions/${var.subscription_id}/resourceGroups/${var.resource_group_name}/providers/Microsoft.Storage/storageAccounts/${var.storage_account_name}"
   role_definition_name = "Storage Blob Data Contributor"
   principal_id         = data.azuread_service_principal.migrate_sp.object_id
 }

@@ -10,33 +10,33 @@ output "resource_group_name" {
 
 output "storage_account_name" {
   description = "Storage Account Name"
-  value       = data.azurerm_storage_account.migration_storage.name
+  value       = var.storage_account_name
 }
 
 output "storage_account_id" {
   description = "Storage Account ID"
-  value       = data.azurerm_storage_account.migration_storage.id
+  value       = "/subscriptions/${var.subscription_id}/resourceGroups/${var.resource_group_name}/providers/Microsoft.Storage/storageAccounts/${var.storage_account_name}"
 }
 
 output "storage_account_primary_key" {
-  description = "Storage Account Primary Access Key (sensitive)"
-  value       = data.azurerm_storage_account.migration_storage.primary_access_key
-  sensitive   = true
+  description = "Storage Account Primary Access Key (not available - shared key access disabled)"
+  value       = "Not available (shared key access disabled - use Azure AD auth)"
+  sensitive   = false
 }
 
 output "storage_account_primary_blob_endpoint" {
   description = "Storage Account Primary Blob Endpoint"
-  value       = data.azurerm_storage_account.migration_storage.primary_blob_endpoint
+  value       = "https://${var.storage_account_name}.blob.core.windows.net/"
 }
 
 output "migration_container_name" {
   description = "Migration Storage Container Name"
-  value       = data.azurerm_storage_container.migration_container.name
+  value       = "migration-data"
 }
 
 output "tfstate_container_name" {
   description = "Terraform State Storage Container Name"
-  value       = data.azurerm_storage_container.tfstate_container.name
+  value       = "tfstate"
 }
 
 output "recovery_services_vault_name" {

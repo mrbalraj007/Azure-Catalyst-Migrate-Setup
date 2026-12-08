@@ -30,6 +30,8 @@ terraform {
 provider "azurerm" {
   features {}
   subscription_id = var.subscription_id
+  # Use Azure AD auth for storage operations (requires ARM_USE_AZUREAD=true env var)
+  # Alternatively, login with: az login --service-principal -u $ARM_CLIENT_ID -p $ARM_CLIENT_SECRET --tenant $ARM_TENANT_ID
 }
 
 provider "azuread" {

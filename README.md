@@ -119,6 +119,22 @@ The script will:
 - Create containers: `migration-data` and `tfstate`
 - Output the exact values to use in `terraform.tfvars` and `providers.tf`
 
+
+- Run this command in your terminal (after logging in with appropriate Azure credentials):
+  ```sh
+  az role assignment create \
+    --assignee 40bbf41d-b165-4ef2-8d0b-a25409ffc5a2 \
+    --role "Storage Blob Data Contributor" \
+    --scope /subscriptions/2fc598a4-6a52-44b9-b476-6a62640513f8/resourceGroups/rg-azure-migrate-vmc-prod-ae-01/providers/Microsoft.Storage/storageAccounts/stprdmigration01
+  ```
+- After running this, wait ~1-2 minutes for the role assignment to propagate, then run:
+  ```sh
+  terraform init -reconfigure
+  terraform plan
+  terraform apply
+  ```
+The Service Principal needs Storage Blob Data Contributor on the storage account before Terraform can use Azure AD auth for the backend
+
 #### 2. Configure Terraform Variables
 
 Copy the output values from the script into `terraform.tfvars`:
