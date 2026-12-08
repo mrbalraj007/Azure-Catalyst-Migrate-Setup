@@ -115,25 +115,22 @@ The script will:
 - Authenticate with the Service Principal
 - Create the resource group (if not exists)
 - Create the storage account with globally unique name check
-- Enable versioning and change feed
-- Create containers: `migration-data` and `tfstate`
+- **Disable versioning and change feed** (per security requirements)
+- **Disable shared key access and blob public access** (per security requirements)
+- Create containers: `migration-data` and `tfstate` using Azure AD auth
 - Output the exact values to use in `terraform.tfvars` and `providers.tf`
 
+**Important:** The storage account is created with **shared key access disabled**. You must grant the Service Principal `Storage Blob Data Contributor` role on the storage account before running Terraform:
 
-- Run this command in your terminal (after logging in with appropriate Azure credentials):
-  ```sh
-  az role assignment create \
-    --assignee 40bbf41d-b165-4ef2-8d0b-a25409ffc5a2 \
-    --role "Storage Blob Data Contributor" \
-    --scope /subscriptions/2fc598a4-6a52-44b9-b476-6a62640513f8/resourceGroups/rg-azure-migrate-vmc-prod-ae-01/providers/Microsoft.Storage/storageAccounts/stprdmigration01
-  ```
-- After running this, wait ~1-2 minutes for the role assignment to propagate, then run:
-  ```sh
-  terraform init -reconfigure
-  terraform plan
-  terraform apply
-  ```
-The Service Principal needs Storage Blob Data Contributor on the storage account before Terraform can use Azure AD auth for the backend
+```bash
+# Run this after the script creates the storage account (requires Owner or User Access Administrator on subscription)
+az role assignment create \
+  --assignee <your-sp-client-id> \
+  --role "Storage Blob Data Contributor" \
+  --scope /subscriptions/<subscription-id>/resourceGroups/<resource-group-name>/providers/Microsoft.Storage/storageAccounts/<storage-account-name>
+```
+
+Wait 1-2 minutes for the role assignment to propagate, then proceed.
 
 #### 2. Configure Terraform Variables
 
@@ -145,19 +142,23 @@ cp terraform.tfvars.example terraform.tfvars
 
 #### 3. Update providers.tf Backend
 
-Uncomment the backend block in `providers.tf` with the values from script output:
+Uncomment the backend block in `providers.tf` with the values from script output (includes `use_azuread_auth = true`):
 ```hcl
 backend "azurerm" {
   resource_group_name  = "rg-azure-migrate-vmc-prod-ae-01"
   storage_account_name = "stprdmigration01"
   container_name       = "tfstate"
   key                  = "azure-migrate-vmc/terraform.tfstate"
+  use_azuread_auth     = true
 }
 ```
 
 #### 4. Initialize and Apply Terraform
 
+**Important:** Set `ARM_USE_AZUREAD=true` for Azure AD authentication (required since shared key access is disabled):
+
 ```bash
+export ARM_USE_AZUREAD=true
 terraform init
 terraform plan
 terraform apply
@@ -285,6 +286,7 @@ After Terraform deployment:
    - Register with Azure using the Recovery Services Vault credentials
    - Key Vault: `kvprdmigration01-xxxx`
    - Secrets: `sp-client-secret`, `recovery-vault-id`, `recovery-vault-name`
+   - **Note:** Storage account key secret is NOT stored (shared key access disabled). Use Azure AD authentication for the appliance.
 
 4. **Start Discovery** in Azure Migrate portal
    - The appliance will discover VMware VMs
@@ -302,11 +304,13 @@ After Terraform deployment:
 
 - All sensitive values in `terraform.tfvars` (never commit this file)
 - Service Principal credentials stored in Key Vault
-- Storage account uses HTTPS only, versioning enabled
+- Storage account uses HTTPS only, **versioning disabled, shared key access disabled, blob public access disabled**
 - Key Vault has purge protection and soft delete
 - RBAC used for Key Vault access (not access policies)
 - Recovery Services Vault has soft delete enabled
 - Cross-region restore enabled for disaster recovery
+- Terraform backend uses Azure AD authentication (`use_azuread_auth = true`)
+- Service Principal requires `Storage Blob Data Contributor` role on storage account
 
 ## Cleanup
 
@@ -372,6 +376,32 @@ terraform force-unlock <lock-id>
 az ad sp show --id <client-id>
 az role assignment list --assignee <client-id>
 ```
+
+### Storage Account Authentication (403 KeyBasedAuthenticationNotPermitted)
+
+**Problem:** Terraform fails with "Key based authentication is not permitted on this storage account"
+
+**Solution:** The storage account has shared key access disabled. You must:
+
+1. **Grant Storage Blob Data Contributor role** to the Service Principal:
+   ```bash
+   az role assignment create \
+     --assignee <sp-client-id> \
+     --role "Storage Blob Data Contributor" \
+     --scope /subscriptions/<sub-id>/resourceGroups/<rg-name>/providers/Microsoft.Storage/storageAccounts/<storage-name>
+   ```
+
+2. **Wait 1-2 minutes** for role assignment propagation
+
+3. **Set ARM_USE_AZUREAD=true** before running Terraform:
+   ```bash
+   export ARM_USE_AZUREAD=true
+   terraform init -reconfigure
+   terraform plan
+   terraform apply
+   ```
+
+4. **Verify backend config** in `providers.tf` has `use_azuread_auth = true`
 
 ### Storage Account Name Conflicts
 Storage account names must be globally unique. If `stprdmigration01` is taken, modify in `terraform.tfvars`:
